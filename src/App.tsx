@@ -6,24 +6,30 @@ import { useEffect, useMemo, useRef, useState } from "react";
 type FileEntry = {
     name: string;
     path: string;
+    kind: "pdf" | "image";
+    ext: string;
 };
 
-function normalizePdfName(input: string) {
-    let trimmed = input.trim();
+function normalizeFilenameKeepExt(originalName: string, userInput: string) {
+    const trimmed = userInput.trim().replace(/\s+/g, "_");
     if (!trimmed) return "";
-    trimmed = trimmed.replace(/\s+/g, "_");
-    return trimmed.toLowerCase().endsWith(".pdf") ? trimmed : `${trimmed}.pdf`;
+
+    const lastDot = originalName.lastIndexOf(".");
+    const ext = lastDot > 0 ? originalName.slice(lastDot) : ""; // ".pdf" / ".png" / ""
+
+    const base = trimmed.includes(".") ? trimmed.split(".")[0] : trimmed;
+
+    return `${base}${ext}`;
 }
 
 function selectNameWithoutExtension(input: HTMLInputElement) {
     const v = input.value ?? "";
     const lower = v.toLowerCase();
 
-    if (lower.endsWith(".pdf") && v.length > 4) {
-        // Selektiere nur bis vor ".pdf"
-        input.setSelectionRange(0, v.length - 4);
+    const lastDot = lower.lastIndexOf(".");
+    if (lastDot > 0) {
+        input.setSelectionRange(0, lastDot);
     } else {
-        // Fallback: alles markieren
         input.select();
     }
 }
@@ -41,6 +47,8 @@ export default function App() {
     const [renameValue, setRenameValue] = useState<string>("");
     const renameInputRef = useRef<HTMLInputElement | null>(null);
 
+    const [imageUrl, setImageUrl] = useState<string | null>(null);
+
     const scale = 1.2;
 
     const pdfFile = useMemo(() => {
@@ -50,8 +58,16 @@ export default function App() {
 
     async function loadAndSelect(entry: FileEntry | null) {
         setSelected(entry);
+
+        // Cleanup pdf
         setNumPages(0);
         setPdfBytes(null);
+
+        // Image cleanup
+        setImageUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return null;
+        });
 
         setIsRenaming(false);
         setRenameValue(entry?.name ?? "");
@@ -60,7 +76,25 @@ export default function App() {
 
         try {
             const bytes = await invoke<number[]>("read_file_bytes", { path: entry.path });
-            setPdfBytes(bytes);
+
+            if (entry.kind === "pdf") {
+                setPdfBytes(bytes);
+                return;
+            }
+
+            if (entry.kind === "image") {
+                const u8 = new Uint8Array(bytes);
+                const mime =
+                    entry.ext === "png" ? "image/png" :
+                        entry.ext === "jpg" || entry.ext === "jpeg" ? "image/jpeg" :
+                            entry.ext === "webp" ? "image/webp" :
+                                entry.ext === "gif" ? "image/gif" :
+                                    "application/octet-stream";
+
+                const blob = new Blob([u8], { type: mime });
+                const url = URL.createObjectURL(blob);
+                setImageUrl(url);
+            }
         } catch (e) {
             console.error(e);
             setPdfBytes(null);
@@ -73,8 +107,8 @@ export default function App() {
 
         setDir(picked);
 
-        const pdfs = await invoke<FileEntry[]>("list_pdfs", { dir: picked });
-        // optional: sort by name (falls Rust nicht sortiert)
+        const pdfs = await invoke<FileEntry[]>("list_files", { dir: picked });
+        // optional: sort by name
         pdfs.sort((a, b) => a.name.localeCompare(b.name));
 
         setFiles(pdfs);
@@ -105,7 +139,7 @@ export default function App() {
     async function commitRename() {
         if (!selected) return;
 
-        const newName = normalizePdfName(renameValue);
+        const newName = normalizeFilenameKeepExt(selected.name, renameValue);
         if (!newName) return;
 
         // wenn gleich, einfach schließen
@@ -135,7 +169,7 @@ export default function App() {
 
             setIsRenaming(false);
 
-            // direkt neu selektieren (lädt PDF neu)
+            // direkt neu selektieren (lädt preview neu)
             await loadAndSelect(newSelected);
 
             // Auto-next: direkt nächste Datei auswählen (wenn vorhanden)
@@ -199,7 +233,7 @@ export default function App() {
 
                     <div className="file-list-container">
                         {files.length === 0 ? (
-                            <div className="empty-message">Keine PDFs gefunden.</div>
+                            <div className="empty-message">Keine PDFs oder Bilder gefunden.</div>
                         ) : (
                             <ul className="file-list">
                                 {files.map((f) => (
@@ -253,8 +287,8 @@ export default function App() {
                         )}
                     </div>
 
-                    {/* PDF */}
-                    {pdfFile ? (
+                    {/* Document Preview */}
+                    { selected?.kind === "pdf" && pdfFile ? (
                         <Document
                             file={pdfFile}
                             onLoadSuccess={({ numPages }) => setNumPages(numPages)}
@@ -285,8 +319,17 @@ export default function App() {
                                 </div>
                             ))}
                         </Document>
-                    ) : (
-                        <div className="empty-message">{selected ? "Lade PDF…" : "Keine Datei ausgewählt"}</div>
+                    ) : selected?.kind === "image" && imageUrl ? (
+                        <div className="image-preview">
+                            <img
+                                src={imageUrl}
+                                alt={selected.name}
+                                style={{ maxWidth: "100%", maxHeight: "calc(100vh - 140px", objectFit: "contain" }}
+                                />
+                        </div>
+                        )
+                        : (
+                        <div className="empty-message">{selected ? "Lade Vorschau…" : "Keine Datei ausgewählt"}</div>
                     )}
                 </div>
             </div>

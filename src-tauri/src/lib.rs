@@ -7,6 +7,8 @@ use std::path::PathBuf;
 struct FileEntry {
   name: String,
   path: String,
+  kind: String, // "pdf" | "image" | "other"
+  ext: String,  // "pdf" | "png" | ...
 }
 
 #[tauri::command]
@@ -31,7 +33,7 @@ fn read_file_bytes(path: String) -> Result<Vec<u8>, String> {
 }
 
 #[tauri::command]
-fn list_pdfs(dir: String) -> Result<Vec<FileEntry>, String> {
+fn list_files(dir: String) -> Result<Vec<FileEntry>, String> {
   use std::fs;
 
   let entries = fs::read_dir(&dir).map_err(|e| e.to_string())?;
@@ -42,17 +44,17 @@ fn list_pdfs(dir: String) -> Result<Vec<FileEntry>, String> {
     let path: PathBuf = e.path();
     if !path.is_file() { continue; }
 
-    let is_pdf = path
-      .extension()
-      .and_then(|s| s.to_str())
-      .map(|s| s.eq_ignore_ascii_case("pdf"))
-      .unwrap_or(false);
+    let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
+        let kind = match ext.as_str() {
+          "pdf" => "pdf",
+          "png" | "jpg" | "jpeg" | "webp" | "gif" => "image",
+          _ => continue, // ignore other formats for now...
+        }.to_string();
 
-    if is_pdf {
-      let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
-      let path_str = path.to_string_lossy().to_string(); // UNC bleibt UNC
-      files.push(FileEntry { name, path: path_str });
-    }
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        let path_str = path.to_string_lossy().to_string();
+
+        files.push(FileEntry { name, path: path_str, kind, ext });
   }
 
   files.sort_by(|a, b| a.name.cmp(&b.name));
@@ -66,7 +68,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            list_pdfs,
+            list_files,
             read_file_bytes,
             rename_file
             ])
