@@ -122,7 +122,7 @@ export default function App() {
         setIsRenaming(true);
         setRenameValue(selected.name);
 
-        // Fokus/Select nach dem Render
+        // Focus/Select after render
         setTimeout(() => {
             const el = renameInputRef.current;
             if (!el) return;
@@ -142,7 +142,7 @@ export default function App() {
         const newName = normalizeFilenameKeepExt(selected.name, renameValue);
         if (!newName) return;
 
-        // wenn gleich, einfach schließen
+        // if same, just close
         if (newName === selected.name) {
             setIsRenaming(false);
             return;
@@ -156,35 +156,35 @@ export default function App() {
                 newName,
             });
 
-            // Liste updaten + sortieren
+            // Update list + sort
             const updated = files
                 .map((f) => (f.path === oldPath ? { ...f, name: newName, path: newPath } : f))
                 .sort((a, b) => a.name.localeCompare(b.name));
 
             setFiles(updated);
 
-            // neuen Index finden
+            // find new index
             const newIdx = updated.findIndex((f) => f.path === newPath);
             const newSelected = updated[newIdx] ?? null;
 
             setIsRenaming(false);
 
-            // direkt neu selektieren (lädt preview neu)
+            // reselect directly (reloads preview)
             await loadAndSelect(newSelected);
 
-            // Auto-next: direkt nächste Datei auswählen (wenn vorhanden)
+            // Auto-next: select next file directly (if exists)
             const next = updated[newIdx + 1] ?? null;
             if (next) {
                 await loadAndSelect(next);
 
-                // 🔥 sofort wieder Rename starten (Conveyor Belt Mode)
+                // 🔥 immediately start rename again (Conveyor Belt Mode)
                 setTimeout(() => {
                     beginRename();
                 }, 0);
             }
         } catch (e) {
             console.error(e);
-            // Quick & dirty: später Toast
+            // Quick & dirty: toast later
             alert(String(e));
         }
     }
@@ -194,7 +194,7 @@ export default function App() {
         function onKeyDown(e: KeyboardEvent) {
             if (!selected) return;
 
-            // Wenn Rename-Input aktiv ist, sollen Enter/Esc dort wirken
+            // If rename-input is active, Enter/Esc should act there
             const typingInRename = document.activeElement === renameInputRef.current;
             if (typingInRename) return;
 
@@ -217,7 +217,7 @@ export default function App() {
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [files, selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Wenn selection sich ändert: renameValue synchron halten (für Footer/Buttons)
+    // When selection changes: keep renameValue in sync (for Footer/Buttons)
     useEffect(() => {
         setRenameValue(selected?.name ?? "");
     }, [selected]);
@@ -227,13 +227,13 @@ export default function App() {
             {/* MAIN */}
             <div className="main-content">
                 <div className="sidebar">
-                    <button onClick={pickFolder}>Ordner wählen</button>
+                    <button onClick={pickFolder}>Select Folder</button>
 
-                    <div className="dir-info">{dir || "Kein Ordner gewählt"}</div>
+                    <div className="dir-info">{dir || "No folder selected"}</div>
 
                     <div className="file-list-container">
                         {files.length === 0 ? (
-                            <div className="empty-message">Keine PDFs oder Bilder gefunden.</div>
+                            <div className="empty-message">No PDFs or images found.</div>
                         ) : (
                             <ul className="file-list">
                                 {files.map((f) => (
@@ -257,10 +257,10 @@ export default function App() {
                         {!isRenaming ? (
                             <>
                                 <div style={{ fontWeight: 600 }}>
-                                    {selected ? selected.name : "Keine Datei ausgewählt"}
+                                    {selected ? selected.name : "No file selected"}
                                 </div>
                                 <button disabled={!selected} onClick={beginRename}>
-                                    Umbenennen (F2)
+                                    Rename (F2)
                                 </button>
                             </>
                         ) : (
@@ -281,8 +281,8 @@ export default function App() {
                                     }}
                                     style={{ flex: 1 }}
                                 />
-                                <button onClick={commitRename}>Speichern (Enter)</button>
-                                <button onClick={cancelRename}>Abbrechen (Esc)</button>
+                                <button onClick={commitRename}>Save (Enter)</button>
+                                <button onClick={cancelRename}>Cancel (Esc)</button>
                             </>
                         )}
                     </div>
@@ -292,8 +292,8 @@ export default function App() {
                         <Document
                             file={pdfFile}
                             onLoadSuccess={({ numPages }) => setNumPages(numPages)}
-                            loading={<div className="empty-message">Lade PDF…</div>}
-                            error={<div style={{ color: "crimson" }}>PDF konnte nicht geladen werden.</div>}
+                            loading={<div className="empty-message">Loading PDF…</div>}
+                            error={<div style={{ color: "crimson" }}>PDF could not be loaded.</div>}
                         >
                             {Array.from({ length: numPages }, (_, i) => (
                                 <div
@@ -329,7 +329,7 @@ export default function App() {
                         </div>
                         )
                         : (
-                        <div className="empty-message">{selected ? "Lade Vorschau…" : "Keine Datei ausgewählt"}</div>
+                        <div className="empty-message">{selected ? "Loading Preview…" : "No file selected"}</div>
                     )}
                 </div>
             </div>
@@ -338,10 +338,10 @@ export default function App() {
             <footer className="app-footer" title={selected?.path}>
                 {selected ? (
                     <>
-                        Aktuelle Datei: <span className="current-path">{selected.path}</span>
+                        Current File: <span className="current-path">{selected.path}</span>
                     </>
                 ) : (
-                    "Keine Datei ausgewählt"
+                    "No file selected"
                 )}
             </footer>
         </div>
