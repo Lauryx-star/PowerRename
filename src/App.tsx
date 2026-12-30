@@ -253,10 +253,10 @@ export default function App() {
 
                 <div className="content-area">
                     {/* Rename bar */}
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+                    <div className="rename-bar">
                         {!isRenaming ? (
                             <>
-                                <div style={{ fontWeight: 600 }}>
+                                <div className="rename-bar-name">
                                     {selected ? selected.name : "No file selected"}
                                 </div>
                                 <button disabled={!selected} onClick={beginRename}>
@@ -287,7 +287,8 @@ export default function App() {
                         )}
                     </div>
 
-                    {/* Document Preview */}
+                    {/* Document Preview (scrolls independently of the rename bar) */}
+                    <div className="preview-area">
                     { selected?.kind === "pdf" && pdfFile ? (
                         <Document
                             file={pdfFile}
@@ -331,6 +332,7 @@ export default function App() {
                         : (
                         <div className="empty-message">{selected ? "Loading Preview…" : "No file selected"}</div>
                     )}
+                    </div>
                 </div>
             </div>
 
