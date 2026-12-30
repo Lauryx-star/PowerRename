@@ -1,7 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { Document, Page } from "react-pdf";
 import { useEffect, useMemo, useRef, useState } from "react";
+import PdfPreview from "./PdfPreview";
 
 type FileEntry = {
     name: string;
@@ -40,7 +40,6 @@ export default function App() {
     const [selected, setSelected] = useState<FileEntry | null>(null);
 
     const [pdfBytes, setPdfBytes] = useState<number[] | null>(null);
-    const [numPages, setNumPages] = useState<number>(0);
 
     // Rename workflow
     const [isRenaming, setIsRenaming] = useState<boolean>(false);
@@ -48,8 +47,6 @@ export default function App() {
     const renameInputRef = useRef<HTMLInputElement | null>(null);
 
     const [imageUrl, setImageUrl] = useState<string | null>(null);
-
-    const scale = 1.2;
 
     const pdfFile = useMemo(() => {
         if (!pdfBytes) return null;
@@ -60,7 +57,6 @@ export default function App() {
         setSelected(entry);
 
         // Cleanup pdf
-        setNumPages(0);
         setPdfBytes(null);
 
         // Image cleanup
@@ -288,51 +284,23 @@ export default function App() {
                     </div>
 
                     {/* Document Preview (scrolls independently of the rename bar) */}
-                    <div className="preview-area">
-                    { selected?.kind === "pdf" && pdfFile ? (
-                        <Document
-                            file={pdfFile}
-                            onLoadSuccess={({ numPages }) => setNumPages(numPages)}
-                            loading={<div className="empty-message">Loading PDF…</div>}
-                            error={<div style={{ color: "crimson" }}>PDF could not be loaded.</div>}
-                        >
-                            {Array.from({ length: numPages }, (_, i) => (
-                                <div
-                                    key={`wrap_${i + 1}`}
-                                    style={{ display: "flex", justifyContent: "center", padding: "16px 0" }}
-                                >
-                                    <div
-                                        style={{
-                                            background: "white",
-                                            padding: 8,
-                                            borderRadius: 10,
-                                            boxShadow: "0 6px 18px rgba(0,0,0,0.12)",
-                                            border: "1px solid rgba(0,0,0,0.08)",
-                                        }}
-                                    >
-                                        <Page
-                                            pageNumber={i + 1}
-                                            scale={scale}
-                                            renderAnnotationLayer={false}
-                                            renderTextLayer={false}
-                                        />
-                                    </div>
+                    {selected?.kind === "pdf" && pdfFile ? (
+                        <PdfPreview file={pdfFile} />
+                    ) : (
+                        <div className="preview-area">
+                            {selected?.kind === "image" && imageUrl ? (
+                                <div className="image-preview">
+                                    <img
+                                        src={imageUrl}
+                                        alt={selected.name}
+                                        style={{ maxWidth: "100%", maxHeight: "calc(100vh - 140px)", objectFit: "contain" }}
+                                    />
                                 </div>
-                            ))}
-                        </Document>
-                    ) : selected?.kind === "image" && imageUrl ? (
-                        <div className="image-preview">
-                            <img
-                                src={imageUrl}
-                                alt={selected.name}
-                                style={{ maxWidth: "100%", maxHeight: "calc(100vh - 140px", objectFit: "contain" }}
-                                />
+                            ) : (
+                                <div className="empty-message">{selected ? "Loading Preview…" : "No file selected"}</div>
+                            )}
                         </div>
-                        )
-                        : (
-                        <div className="empty-message">{selected ? "Loading Preview…" : "No file selected"}</div>
                     )}
-                    </div>
                 </div>
             </div>
 
